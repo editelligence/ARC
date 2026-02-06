@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI - Dark Mode</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        zinc: {
+                            850: '#1f1f22',
+                            950: '#09090b', // Deep dark background
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom Scrollbar for Dark Mode */
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background-color: #3f3f46; /* zinc-700 */
+            border-radius: 20px;
+        }
+        body {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Layout Transitions */
+        .layout-transition {
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 font-sans text-zinc-100 selection:bg-zinc-700 selection:text-white overflow-hidden h-screen flex">
+
+    <!-- Flashbang Overlay -->
+    <div id="flashbang" class="fixed inset-0 bg-white z-[100] hidden pointer-events-none transition-opacity duration-100"></div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-20 hidden backdrop-blur-sm transition-opacity"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed md:relative z-30 w-72 h-full bg-zinc-900 border-r border-zinc-800 flex flex-col transition-all duration-500 ease-in-out -translate-x-full md:translate-x-0 opacity-0 md:opacity-0 md:-ml-72">
+        
+        <!-- Sidebar Header -->
+        <div class="p-4 flex items-center justify-between">
+            <div class="flex items-center gap-2 font-semibold text-white">
+                <div class="w-6 h-6 bg-white rounded-md flex items-center justify-center">
+                    <div class="w-3 h-3 bg-zinc-900 rounded-full"></div>
+                </div>
+                <span>Nexus AI</span>
+            </div>
+            <button id="close-sidebar" class="md:hidden text-zinc-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- New Chat Button -->
+        <div class="px-4 pb-4">
+            <button class="w-full inline-flex items-center justify-start gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 rounded-lg bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 hover:text-white hover:border-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-600">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                New Chat
+            </button>
+        </div>
+
+        <!-- Search -->
+        <div class="px-4 pb-2">
+            <div class="relative">
+                <i data-lucide="search" class="absolute left-3 top-2.5 text-zinc-500 w-3.5 h-3.5"></i>
+                <input 
+                    type="text" 
+                    placeholder="Search conversations..." 
+                    class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-9 pr-3 py-2 text-sm text-zinc-300 placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-700 transition-all focus:border-zinc-700"
+                >
+            </div>
+        </div>
+
+        <!-- Chat List -->
+        <div class="flex-1 overflow-y-auto px-2 py-2 scrollbar-thin" id="chat-list">
+            <div class="mb-2 px-2 text-xs font-semibold text-zinc-600 uppercase tracking-wider">
+                Recent
+            </div>
+            <!-- Chat items injected here by JS -->
+            <div class="px-4 py-8 text-center text-xs text-zinc-600 italic">
+                No recent conversations
+            </div>
+        </div>
+
+        <!-- User Profile -->
+        <div class="p-4 border-t border-zinc-800 bg-zinc-900">
+            <div class="flex items-center gap-3 cursor-pointer hover:bg-zinc-800/50 p-2 rounded-lg transition-colors">
+                <img 
+                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" 
+                    alt="User" 
+                    class="w-8 h-8 rounded-full border border-zinc-700 bg-zinc-800"
+                >
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-white truncate">Alex Morgan</p>
+                    <p class="text-xs text-zinc-500 truncate">Pro Plan</p>
+                </div>
+                <i data-lucide="more-horizontal" class="w-4 h-4 text-zinc-500"></i>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col h-full relative bg-zinc-950 w-full transition-all duration-500">
+        
+        <!-- Header -->
+        <header id="chat-header" class="h-16 border-b border-zinc-800 flex items-center justify-between px-4 md:px-6 bg-zinc-950/80 backdrop-blur-md z-10 sticky top-0 opacity-0 pointer-events-none transition-all duration-500">
+            <div class="flex items-center gap-3">
+                <button id="open-sidebar" class="md:hidden p-2 -ml-2 text-zinc-400 hover:bg-zinc-800 hover:text-white rounded-md transition-colors">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h1 class="text-sm md:text-base font-semibold text-white">New Session</h1>
+                    <p class="text-xs text-green-500 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                        Online
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button class="hidden md:inline-flex items-center justify-center gap-2 px-3 py-1.5 h-8 text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-700 hover:bg-zinc-800 hover:text-white rounded-lg transition-colors">
+                    Share
+                </button>
+                <button class="inline-flex items-center justify-center p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-md transition-colors">
+                    <i data-lucide="more-horizontal" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Messages Area -->
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 scrollbar-thin scroll-smooth opacity-0 transition-opacity duration-500">
+            <!-- Messages injected here by JS -->
+        </div>
+
+        <!-- Input Area Wrapper -->
+        <div id="input-wrapper" class="p-4 md:p-6 bg-transparent layout-transition flex flex-col justify-center items-center h-full">
+            <div class="w-full max-w-3xl mx-auto space-y-6 transition-all duration-500" id="input-container">
+                
+                <!-- Initial Branding (Disappears after start) -->
+                <div id="hero-branding" class="text-center space-y-4 mb-8">
+                    <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-2xl shadow-white/10">
+                        <div class="w-8 h-8 bg-zinc-950 rounded-full"></div>
+                    </div>
+                    <h1 class="text-2xl font-semibold text-white tracking-tight">How can I help you today?</h1>
+                </div>
+
+                <form id="chat-form" class="relative flex items-end gap-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-2 focus-within:ring-2 focus-within:ring-white/10 focus-within:border-zinc-600 transition-all shadow-lg shadow-black/50">
+                    <button type="button" class="p-2 mb-0.5 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 rounded-md transition-colors">
+                        <i data-lucide="paperclip" class="w-5 h-5"></i>
+                    </button>
+                    
+                    <textarea
+                        id="message-input"
+                        placeholder="Type your message..."
+                        class="w-full bg-transparent border-0 focus:ring-0 text-white placeholder-zinc-500 resize-none py-2.5 max-h-32 min-h-[44px] text-[15px] leading-relaxed"
+                        rows="1"
+                        style="height: auto; min-height: 44px;"
+                    ></textarea>
+
+                    <div class="flex items-center gap-1 mb-0.5">
+                        <button type="button" class="p-2 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 rounded-md hidden sm:flex transition-colors">
+                            <i data-lucide="smile" class="w-5 h-5"></i>
+                        </button>
+                        <button 
+                            type="submit"
+                            id="send-button"
+                            disabled
+                            class="p-2 rounded-xl transition-all duration-200 flex items-center justify-center bg-zinc-800 text-zinc-600 cursor-not-allowed disabled:opacity-50"
+                        >
+                            <i data-lucide="send" class="w-4.5 h-4.5 ml-0.5"></i>
+                        </button>
+                    </div>
+                </form>
+                
+                <div class="text-center mt-3 transition-opacity duration-300" id="disclaimer">
+                    <p class="text-xs text-zinc-600">
+                        Nexus AI can make mistakes. Verify important information.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // --- State ---
+        let hasStarted = false;
+        let messages = []; // Start empty
+        const redirectUrl = "data:image/webp;base64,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";
+
+        // --- DOM Elements ---
+        const messagesContainer = document.getElementById('messages-container');
+        const chatForm = document.getElementById('chat-form');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const openSidebarBtn = document.getElementById('open-sidebar');
+        const closeSidebarBtn = document.getElementById('close-sidebar');
+        const inputWrapper = document.getElementById('input-wrapper');
+        const chatHeader = document.getElementById('chat-header');
+        const heroBranding = document.getElementById('hero-branding');
+        const flashbang = document.getElementById('flashbang');
+
+        // --- Logic ---
+
+        function transformUI() {
+            if (hasStarted) return;
+            hasStarted = true;
+
+            // Fade out branding
+            heroBranding.classList.add('opacity-0', 'pointer-events-none');
+            // Wait for fade then remove space
+            setTimeout(() => heroBranding.style.display = 'none', 500);
+
+            // Move Input to bottom
+            inputWrapper.classList.remove('justify-center', 'h-full', 'items-center');
+            inputWrapper.classList.add('justify-end', 'h-auto');
+            
+            // Show Header and Messages
+            chatHeader.classList.remove('opacity-0', 'pointer-events-none');
+            messagesContainer.classList.remove('opacity-0');
+            
+            // Show Sidebar (desktop)
+            sidebar.classList.remove('md:opacity-0', 'md:-ml-72');
+
+            // Trigger Flashbang Timer
+            setTimeout(triggerFlashbang, 5000); // 5 seconds after first message
+        }
+
+        function createMessageElement(msg) {
+            const isUser = msg.sender === 'user';
+            const alignClass = isUser ? 'items-end' : 'items-start';
+            const rowReverse = isUser ? 'flex-row-reverse' : '';
+            
+            // Avatar HTML
+            const avatarHtml = isUser 
+                ? `<div class="flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 bg-zinc-800 text-zinc-400 border border-zinc-700"><i data-lucide="user" class="w-4 h-4"></i></div>`
+                : `<div class="flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 bg-white text-black"><i data-lucide="bot" class="w-4 h-4"></i></div>`;
+
+            // Bubble Styles
+            const bubbleStyle = isUser 
+                ? 'bg-white text-black rounded-tr-sm' 
+                : 'bg-zinc-800 border border-zinc-700 text-zinc-300 rounded-tl-sm shadow-md';
+            
+            const senderName = isUser ? 'You' : 'Nexus AI';
+
+            return `
+                <div class="flex gap-4 max-w-3xl mx-auto ${rowReverse} fade-in">
+                    ${avatarHtml}
+                    <div class="flex flex-col ${alignClass}">
+                        <div class="flex items-baseline gap-2 mb-1">
+                            <span class="text-sm font-medium text-zinc-300">${senderName}</span>
+                            <span class="text-xs text-zinc-500">${msg.timestamp}</span>
+                        </div>
+                        <div class="px-4 py-3 rounded-2xl text-[15px] leading-relaxed max-w-prose shadow-sm ${bubbleStyle}">
+                            ${msg.text}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function appendMessage(msg) {
+            messages.push(msg);
+            messagesContainer.insertAdjacentHTML('beforeend', createMessageElement(msg));
+            lucide.createIcons();
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function triggerFlashbang() {
+            // 1. Play SFX
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioContext();
+            
+            // White Noise (Bang)
+            const bufferSize = ctx.sampleRate * 2;
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseGain = ctx.createGain();
+            noiseGain.gain.setValueAtTime(1, ctx.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 1);
+            noise.connect(noiseGain);
+            noiseGain.connect(ctx.destination);
+            noise.start();
+
+            // High Pitch Ringing
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2500, ctx.currentTime);
+            const oscGain = ctx.createGain();
+            oscGain.gain.setValueAtTime(0.1, ctx.currentTime);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 4);
+            osc.connect(oscGain);
+            oscGain.connect(ctx.destination);
+            osc.start();
+
+            // 2. Visual Flash
+            flashbang.classList.remove('hidden');
+            
+            // 3. Redirect
+            setTimeout(() => {
+                window.location.href = redirectUrl;
+            }, 1000);
+        }
+
+        // --- Event Listeners ---
+
+        function handleSend(e) {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            // Transform UI on first message
+            if (!hasStarted) transformUI();
+
+            // Add User Message
+            const userMsg = {
+                id: Date.now(),
+                sender: 'user',
+                text: text,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            appendMessage(userMsg);
+            
+            // Reset Input
+            messageInput.value = '';
+            messageInput.style.height = 'auto'; // Reset height
+            updateSendButtonState();
+
+            // Simulate Bot Response
+            setTimeout(() => {
+                const botMsg = {
+                    id: Date.now() + 1,
+                    sender: 'bot',
+                    text: "Can I get to know your name?",
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+                appendMessage(botMsg);
+            }, 1000);
+        }
+
+        function updateSendButtonState() {
+            const isEmpty = messageInput.value.trim() === '';
+            sendButton.disabled = isEmpty;
+            if (isEmpty) {
+                sendButton.classList.remove('bg-zinc-100', 'text-black', 'shadow-md', 'hover:bg-zinc-200');
+                sendButton.classList.add('bg-zinc-800', 'text-zinc-600', 'cursor-not-allowed');
+            } else {
+                sendButton.classList.remove('bg-zinc-800', 'text-zinc-600', 'cursor-not-allowed');
+                sendButton.classList.add('bg-zinc-100', 'text-black', 'shadow-md', 'hover:bg-zinc-200');
+            }
+        }
+
+        // Sidebar Toggles
+        function toggleSidebar() {
+            const isClosed = sidebar.classList.contains('-translate-x-full');
+            if (isClosed) {
+                sidebar.classList.remove('-translate-x-full');
+                sidebarOverlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                sidebarOverlay.classList.add('hidden');
+            }
+        }
+
+        openSidebarBtn.addEventListener('click', toggleSidebar);
+        closeSidebarBtn.addEventListener('click', toggleSidebar);
+        sidebarOverlay.addEventListener('click', toggleSidebar);
+
+        // Input Auto-resize & Key handling
+        messageInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            updateSendButtonState();
+        });
+
+        messageInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend(e);
+            }
+        });
+
+        chatForm.addEventListener('submit', handleSend);
+
+        // Init icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
